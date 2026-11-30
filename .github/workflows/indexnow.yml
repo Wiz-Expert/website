@@ -1,0 +1,24 @@
+name: IndexNow
+
+# À chaque mise en ligne (push sur main), signale les pages du sitemap
+# à Bing et aux autres moteurs IndexNow.
+on:
+  push:
+    branches: [main]
+    paths: ["**.html", "sitemap.xml"]
+
+jobs:
+  indexnow:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Attendre la publication GitHub Pages
+        run: sleep 90
+      - name: Envoyer les adresses du sitemap
+        run: |
+          KEY=92e9b148cd8592685bdd721208f8ba7a
+          URLS=$(grep -o '<loc>[^<]*</loc>' sitemap.xml | sed 's/<[^>]*>//g' | jq -R . | jq -s .)
+          jq -n --arg key "$KEY" --argjson urls "$URLS" \
+            '{host:"www.wiz-expert.com", key:$key, keyLocation:("https://www.wiz-expert.com/"+$key+".txt"), urlList:$urls}' > body.json
+          curl -sS -o /dev/null -w "IndexNow : HTTP %{http_code}\n" -X POST https://api.indexnow.org/indexnow \
+            -H "Content-Type: application/json; charset=utf-8" --data @body.json
